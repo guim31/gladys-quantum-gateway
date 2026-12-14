@@ -16,7 +16,7 @@ import { DEVICE_TYPES, parseDeviceId } from './devices.js';
 import { WIDGET_KEYS } from './hub.js';
 import { ERROR_KINDS } from './qg/errors.js';
 import { normalizeMac } from './qg/parse.js';
-import { CONNECTION_TEXT, ERROR_TEXT, pick } from './texts.js';
+import { CONNECTION_TEXT, errorMessage, pick } from './texts.js';
 
 const MAX_ROWS = 10;
 
@@ -121,7 +121,7 @@ async function getGateway(hub, { settings = {}, language = 'en' }) {
     return {
       ttl_seconds: ttlOf(hub),
       components: [
-        { type: 'text', variant: 'body', text: fit(pick(ERROR_TEXT[kind], language), 300) },
+        { type: 'text', variant: 'body', text: fit(pick(errorMessage(kind), language), 300) },
         {
           type: 'status',
           items: [

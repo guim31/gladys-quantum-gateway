@@ -70,7 +70,7 @@ test('gateway: waiting, unreachable, refused password, missing settings', async 
   assert.equal(down.components[1].items[0].value, 'Nicht erreichbar');
 
   const refused = await world(t, { deviceOptions: { password: 'other' } });
-  assert.match((await content(refused, 'gateway')).components[0].text, /password refused/);
+  assert.match((await content(refused, 'gateway')).components[0].text, /Password refused/);
 
   const unset = await world(t, { config: baseConfig({ password: '' }) });
   assert.match((await content(unset, 'gateway')).components[0].text, /Enter the admin password/);

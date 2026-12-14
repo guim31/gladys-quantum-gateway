@@ -53,6 +53,8 @@ export const HUB_TIMINGS = {
   // gateway may lock the login after repeated failures. A new configuration
   // or "Test the connection" tries at once.
   authRetryMs: 30 * 60_000,
+  // All the sessions of a G3100 taken: wait this long before a new login.
+  sessionsRetryMs: 10 * 60_000,
   // A present device is published again this often: the "Check presence"
   // scene action of Gladys reads the date of the last value received.
   presentRefreshMs: 2 * 60_000,
@@ -155,15 +157,26 @@ export class FiosHub {
     await this.reconfigure(config);
   }
 
-  async reconfigure(config) {
+  /** Configurations apply one after the other, never interleaved. */
+  reconfigure(config) {
+    this.configuring = (this.configuring ?? Promise.resolve())
+      .catch(() => {})
+      .then(() => this.applyConfig(config));
+    return this.configuring;
+  }
+
+  async applyConfig(config) {
+    // No timer reading on the old settings while they change.
+    clearTimeout(this.pollTimer);
     const previous = this.config;
     this.config = config;
     const signature = clientSignature(config);
     if (signature !== this.signature) {
       this.signature = signature;
       await this.polling?.catch(() => {});
-      // The G3100 limits the sessions: close the one of the old settings.
-      await this.client?.logout();
+      // The G3100 limits the sessions: close the one of the old settings,
+      // once the new client is in place (a reading started meanwhile uses it).
+      const old = this.client;
       this.client = config.host
         ? new GatewayClient({
             host: config.host,
@@ -174,6 +187,7 @@ export class FiosHub {
             timeoutMs: this.seams.timeoutMs,
           })
         : null;
+      await old?.logout();
       if (previous?.host !== config.host || previous?.port !== config.port) {
         this.gateway = null;
         this.resetReading();
@@ -197,6 +211,7 @@ export class FiosHub {
   async stop() {
     this.stopped = true;
     clearTimeout(this.pollTimer);
+    await this.configuring?.catch(() => {});
     await this.polling?.catch(() => {});
     await this.client?.logout();
   }
@@ -211,6 +226,7 @@ export class FiosHub {
       return;
     }
     this.pollTimer = setTimeout(async () => {
+      this.pollTimer = null;
       try {
         await this.pollAll();
         this.resolved('poll');
@@ -245,13 +261,16 @@ export class FiosHub {
   }
 
   async poll() {
+    if (this.stopped) {
+      return;
+    }
     if (!this.ready()) {
       await this.publishConnectionStatus();
       return;
     }
     const now = this.now();
-    if (this.snapshot.error?.kind === ERROR_KINDS.AUTH && now < this.authRetryAfter) {
-      return; // a refused password is not sent again at every reading
+    if (this.backingOff(now)) {
+      return; // a refused login is not sent again at every reading
     }
     let devices;
     try {
@@ -266,9 +285,25 @@ export class FiosHub {
       );
       return;
     }
+    // A gateway that restarts may answer an empty list for a while: never
+    // take it for a household gone away.
+    if (devices.length === 0 && this.snapshot.reading?.devices.length > 0) {
+      await this.applyFailure(
+        new GatewayError(ERROR_KINDS.PROTOCOL, 'empty device list, the gateway may be restarting'),
+      );
+      return;
+    }
     const reading = { devices, active: devices.filter((device) => device.active).length };
     logger.debug(`${this.label()}: read (${reading.active}/${devices.length} devices connected)`);
     await this.applyReading(reading, now);
+  }
+
+  /** A refused login (password, or all sessions taken) waits before the next one. */
+  backingOff(now) {
+    const kind = this.snapshot.error?.kind;
+    return (
+      (kind === ERROR_KINDS.AUTH || kind === ERROR_KINDS.SESSIONS) && now < this.authRetryAfter
+    );
   }
 
   label() {
@@ -287,6 +322,8 @@ export class FiosHub {
     this.snapshot.reachable = false;
     if (err.kind === ERROR_KINDS.AUTH) {
       this.authRetryAfter = this.now() + this.timings.authRetryMs;
+    } else if (err.kind === ERROR_KINDS.SESSIONS) {
+      this.authRetryAfter = this.now() + this.timings.sessionsRetryMs;
     }
     // One warning when the problem starts (or changes), not one per reading.
     if (wasError !== err.kind) {
@@ -306,7 +343,8 @@ export class FiosHub {
       logger.info(`${this.label()}: connection restored`);
     }
     const first = this.snapshot.reachable !== true && !this.snapshot.error;
-    const resumed = Boolean(this.snapshot.error);
+    // Back after an error, or after a reconfiguration that cleared it.
+    const resumed = Boolean(this.snapshot.error) || this.snapshot.reachable === false;
     this.gateway = { host: this.config.host, model: this.client.model };
     if (first) {
       logger.info(`${this.label()}: connected (${this.client.model})`);
@@ -502,9 +540,8 @@ export class FiosHub {
 
   /** The user added a device: its states sent before were dropped by Gladys. */
   async onDeviceCreated(device) {
-    for (const feature of device.features ?? []) {
-      this.published.delete(feature.external_id);
-    }
+    // Everything is sent again (only the values of added devices go out).
+    this.published.clear();
     const parsed = parseDeviceId(this.gladys, device.external_id);
     if (parsed?.type === DEVICE_TYPES.CLIENT && this.snapshot.reading) {
       // Follow it at once, from the last reading (no event: it is its first state).
@@ -649,8 +686,8 @@ export class FiosHub {
   async readNow({ retryAuth = false } = {}) {
     if (retryAuth) {
       this.authRetryAfter = 0;
-    } else if (this.snapshot.error?.kind === ERROR_KINDS.AUTH && this.now() < this.authRetryAfter) {
-      throw new ActionFailure(errorMessage(ERROR_KINDS.AUTH));
+    } else if (this.backingOff(this.now())) {
+      throw new ActionFailure(errorMessage(this.snapshot.error.kind));
     }
     if (!this.ready()) {
       await this.publishConnectionStatus();

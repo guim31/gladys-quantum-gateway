@@ -81,12 +81,16 @@ export class GatewayClient {
     this.secure = secure;
     this.password = password;
     this.request = request;
-    this.timeoutMs = timeoutMs ?? 15_000;
+    // 8 s, so that a dead gateway (two or three requests) still fits the
+    // 60 s of an action.
+    this.timeoutMs = timeoutMs ?? 8_000;
     /** MODELS.G1100 or MODELS.G3100, once found. */
     this.model = null;
     /** Cookies of the session, by name. */
     this.cookies = new Map();
     this.xsrf = null;
+    /** A login confirmed, until the gateway refuses the session. */
+    this.loggedIn = false;
     /** G3100: the token of the session (sent with the logout). */
     this.token = null;
     /** G3100: the login that worked, 'old' or 'new', tried first next time. */
@@ -146,6 +150,10 @@ export class GatewayClient {
       throw networkError(err, where);
     }
     this.keepCookies(response);
+    // The G1100 may rotate its XSRF cookie: the header follows it.
+    if (this.xsrf && this.cookies.has('XSRF-TOKEN')) {
+      this.xsrf = this.cookies.get('XSRF-TOKEN');
+    }
     return response;
   }
 
@@ -180,6 +188,8 @@ export class GatewayClient {
       );
     }
     this.model = MODELS.G1100;
+    // The cookies of the probes are no session.
+    this.reset();
     return this.model;
   }
 
@@ -194,6 +204,7 @@ export class GatewayClient {
 
   /** Forget the session. */
   reset() {
+    this.loggedIn = false;
     this.cookies.clear();
     this.xsrf = null;
     this.token = null;
@@ -219,19 +230,21 @@ export class GatewayClient {
     if (response.status === 401 || response.status === 403) {
       throw new GatewayError(ERROR_KINDS.AUTH, 'login refused');
     }
-    if (response.status !== 200) {
+    // As the library: any answer but a refusal, then the device list decides.
+    if (response.status < 200 || response.status >= 400) {
       throw new GatewayError(
         ERROR_KINDS.PROTOCOL,
         `POST ${PATHS.G1100_LOGIN}: HTTP ${response.status}`,
       );
     }
     this.xsrf = this.cookies.get('XSRF-TOKEN') ?? null;
+    this.loggedIn = true;
   }
 
   async devicesG1100() {
     let loggedIn = false;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (!this.cookies.size) {
+      if (!this.loggedIn) {
         await this.loginG1100();
         loggedIn = true;
       }
@@ -250,6 +263,11 @@ export class GatewayClient {
         );
       }
       const devices = parseG1100Devices(response.body);
+      if (!devices && !loggedIn) {
+        // An old session may answer a login page: log in again, once.
+        this.reset();
+        continue;
+      }
       if (!devices) {
         throw new GatewayError(
           ERROR_KINDS.PROTOCOL,
@@ -326,6 +344,7 @@ export class GatewayClient {
   async loginG3100() {
     const status = await this.statusG3100();
     if (status.loggedIn) {
+      this.loggedIn = true;
       return;
     }
     // The scheme that worked last time first, then the other one, as the
@@ -335,6 +354,7 @@ export class GatewayClient {
     for (const scheme of order) {
       if (await this.postG3100(scheme, loginToken)) {
         this.scheme = scheme;
+        this.loggedIn = true;
         return;
       }
       // A failed form may consume the login token: read a fresh one.
@@ -346,7 +366,7 @@ export class GatewayClient {
 
   async devicesG3100() {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (attempt > 0 || !this.cookies.size) {
+      if (attempt > 0 || !this.loggedIn) {
         await this.loginG3100();
       }
       const response = await this.send(PATHS.G3100_DEVICES);
@@ -387,10 +407,12 @@ export class GatewayClient {
 
   /** Close the G3100 session (best effort: the gateway limits the sessions). */
   async logout() {
-    if (this.model !== MODELS.G3100 || !this.cookies.size) {
+    if (this.model !== MODELS.G3100 || !this.loggedIn) {
       return;
     }
     try {
+      // The session token may have changed since the login.
+      await this.statusG3100().catch(() => {});
       await this.send(PATHS.G3100_LOGOUT, {
         method: 'POST',
         body: formBody({ token: this.token ?? '' }),

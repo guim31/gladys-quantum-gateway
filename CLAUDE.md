@@ -65,6 +65,10 @@ test/                             node --test, against the SDK's fake Gladys (in
 - `/cgi/cgi_owl.js` is a script, not JSON (single quotes, unquoted keys): read by a literal
   reader, never evaluated. Both lists hold every **known** device with a connected flag
   (`status` / `activity`): presence uses the flag, the discovery uses the whole list.
+- A gateway that restarts may answer an empty list: after a non-empty one, it is treated as a
+  failed reading, never as everybody gone. All G3100 sessions taken waits 10 min, a refused
+  password 30 min, before the next login. Configurations apply one after the other, the old
+  client logged out once the new one is in place (no leaked G3100 session).
 - Developed without the hardware; the fake gateway follows the library's tests.
 
 ## Rules

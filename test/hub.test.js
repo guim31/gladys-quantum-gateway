@@ -272,3 +272,50 @@ test('a present device is republished every two minutes, others on the heartbeat
   assert.equal(count(phone), phoneBefore + 1);
   assert.equal(count(connected), connectedBefore);
 });
+
+test('an empty list after a full one is no reading: nobody leaves', async (t) => {
+  const w = await world(t, { config: baseConfig({ away_delay: 1 }) });
+  await createAll(w);
+  const presence = ids(w.gladys).client(PHONE).feature('presence');
+  const devices = w.gateway.devices;
+  w.gateway.devices = [];
+  await later(w, 5);
+  assert.equal(w.fake.lastState(presence), 1);
+  assert.equal(events(w, 'device_left').length, 0);
+  assert.match(w.fake.connectionStatus.message.en, /unexpected answer/i);
+  w.gateway.devices = devices;
+  await later(w, 1);
+  assert.equal(w.fake.connectionStatus.connected, true);
+  assert.equal(events(w, 'new_device').length, 0);
+});
+
+test('all G3100 sessions taken: no new login for ten minutes', async (t) => {
+  const gateway = new FakeGateway({
+    model: 'G3100',
+    firmware: 'old',
+    password: PASSWORD,
+    maxSessions: 1,
+  });
+  gateway.sessions.set('browser', { token: 'x' });
+  const w = await world(t, { device: gateway });
+  const logins = gateway.logins;
+  await later(w, 5);
+  assert.equal(gateway.logins, logins);
+  gateway.sessions.clear();
+  await later(w, 6);
+  assert.equal(w.fake.connectionStatus.connected, true);
+});
+
+test('two quick configurations: one G3100 session left, the old one closed', async () => {
+  const gateway = new FakeGateway({ model: 'G3100', password: PASSWORD });
+  const w = await createWorld({ device: gateway });
+  await Promise.all([
+    w.fake.configUpdated(baseConfig({ language: 'de' })),
+    w.fake.configUpdated(baseConfig({ host: `${'192.0.2.1'}:443` })),
+    w.hub.pollAll(),
+  ]);
+  await w.hub.freshReading();
+  assert.equal(gateway.sessions.size, 1);
+  await w.app.stop();
+  assert.equal(gateway.sessions.size, 0);
+});
