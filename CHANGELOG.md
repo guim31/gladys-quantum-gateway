@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
 
 - Verizon Fios Quantum Gateway (G1100) and Fios Router (G3100), read through
@@ -26,4 +28,5 @@ the notes of the version's GitHub Release.
 - "Test the connection" in the configuration.
 - Every text in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-quantum-gateway/commits/main
+[Unreleased]: https://github.com/guim31/gladys-quantum-gateway/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-quantum-gateway/releases/tag/v1.0.0
