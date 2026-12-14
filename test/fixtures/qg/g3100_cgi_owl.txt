@@ -1,0 +1,8 @@
+// Shape of /cgi/cgi_owl.js on a Verizon Fios Router G3100, after the format
+// the Python library quantum-gateway (MIT) parses and tests: one addROD()
+// call per line, single or double quotes, the known devices with their
+// "activity" flag. Names, MAC and IP addresses are invented.
+addROD('owl_info', { 'model': 'G3100', 'uptime': 864000 });
+addROD('wifi_status', { 'band24': 1, 'band5': 1, 'band6': 0 });
+addROD("known_device_list", { "known_devices": [ { "mac": "aa:bb:cc:dd:ee:01", "hostname": "Living-room-TV", "ip": "192.0.2.21", "activity": 1, "port": "eth1" }, { "mac": "AA:BB:CC:DD:EE:02", "hostname": "Phone-Anna", "ip": "192.0.2.22", "activity": 1, "port": "5G" }, { "mac": "aa:bb:cc:dd:ee:03", "hostname": "Laptop-Ben", "ip": "192.0.2.23", "activity": 0, "port": "2.4G" }, { 'mac': 'aa:bb:cc:dd:ee:04', 'hostname': 'unknown', 'activity': 1 }, { "hostname": "no-mac", "activity": 1 } ] });
+addROD('guest_info', { 'enable': 0 });

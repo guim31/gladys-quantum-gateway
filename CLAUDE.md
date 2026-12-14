@@ -32,17 +32,40 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/app.js                        registers every SDK handler on the hub (also used by the tests)
+src/hub.js                        FiosHub: timer, reading, presence, states, scene events, actions
+src/presence.js                   presence with a departure delay, an outage sends nobody away
+src/devices.js                    discovery payloads (gateway, network devices), external ids
+src/qg/client.js                  GatewayClient: G1100 / G3100 detection, logins, device list
+src/qg/parse.js                   parsers of the two device lists (JSON, addROD script)
+src/qg/http.js, src/qg/errors.js  the network seam, the error kinds
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/texts.js                      texts sent to Gladys, four languages
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/helpers/fakeGateway.js       in-memory G1100 and G3100 (salt, hashes, tokens, sessions)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
+
+## Verizon Fios gateways
+
+- Protocol of the Python library `quantum-gateway` (MIT, Home Assistant `quantum_gateway`):
+  G3100 if `GET https://<host>/loginStatus.cgi` answers its JSON, else G1100.
+- G1100: `passwordSalt` from `GET /api/login`, `POST /api/login` with SHA-512(password + salt),
+  then `X-XSRF-TOKEN` (from the `XSRF-TOKEN` cookie) with `GET /api/devices`. HTTPS or HTTP
+  (setting `use_https`; a scheme typed in the address wins).
+- G3100 (HTTPS only): the library tries the older login (`luci_password` = SHA-512(MD5(pw)))
+  then the newer one (SHA-512(loginToken + SHA-512(MD5(pw))) with `luci_token`). A failed form
+  consumes the one-time `loginToken`: read a fresh one before the second form. 403 with
+  `flag: 2` = all sessions taken: keep one session between readings and `POST /logout.cgi` on
+  stop and when the settings change.
+- `/cgi/cgi_owl.js` is a script, not JSON (single quotes, unquoted keys): read by a literal
+  reader, never evaluated. Both lists hold every **known** device with a connected flag
+  (`status` / `activity`): presence uses the flag, the discovery uses the whole list.
+- Developed without the hardware; the fake gateway follows the library's tests.
 
 ## Rules
 

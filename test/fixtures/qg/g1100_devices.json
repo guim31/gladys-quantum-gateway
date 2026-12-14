@@ -1,0 +1,25 @@
+[
+  {
+    "mac": "aa:bb:cc:dd:ee:11",
+    "name": "Thermostat",
+    "ip": "192.0.2.31",
+    "status": true,
+    "connectionType": "Wireless"
+  },
+  {
+    "mac": "aa:bb:cc:dd:ee:12",
+    "name": "Tablet",
+    "ip": "192.0.2.32",
+    "status": true,
+    "connectionType": "Wireless"
+  },
+  {
+    "mac": "aa:bb:cc:dd:ee:13",
+    "name": "Old-Printer",
+    "ip": "192.0.2.33",
+    "status": false,
+    "connectionType": "Ethernet"
+  },
+  { "mac": "aa:bb:cc:dd:ee:14", "name": "", "status": true },
+  { "name": "no-mac", "status": true }
+]
