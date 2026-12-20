@@ -27,7 +27,7 @@ integración no está afiliada a Verizon.
   con la misma interfaz web que uno de ellos también pueden funcionar.
 - La **contraseña de administrador** de la interfaz web (impresa en la etiqueta del gateway si no la
   ha cambiado).
-- Gladys Assistant **5.1.0** o posterior.
+- Gladys Assistant **5.3.0** o posterior.
 
 ## Configuración
 

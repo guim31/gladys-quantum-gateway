@@ -26,7 +26,7 @@ integration is not affiliated with Verizon.
   same web interface as one of them may work too.
 - The **admin password** of the web interface (printed on the label of the gateway unless you
   changed it).
-- Gladys Assistant **5.1.0** or later.
+- Gladys Assistant **5.3.0** or later.
 
 ## Configuration
 
