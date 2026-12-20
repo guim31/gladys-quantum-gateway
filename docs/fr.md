@@ -27,7 +27,7 @@ n'est pas affiliée à Verizon.
   Fios avec la même interface web que l'une d'elles peuvent aussi fonctionner.
 - Le **mot de passe admin** de l'interface web (imprimé sur l'étiquette de la box si vous ne l'avez
   pas changé).
-- Gladys Assistant **5.1.0** ou plus récent.
+- Gladys Assistant **5.3.0** ou plus récent.
 
 ## Configuration
 

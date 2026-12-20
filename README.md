@@ -34,7 +34,7 @@ devices, scene triggers and actions, and two dashboard widgets.
 
 - A Verizon Fios Quantum Gateway **G1100** (in HTTPS or HTTP) or Fios Router
   **G3100** (HTTPS), with the admin password of its web interface.
-- Gladys Assistant 5.1 or later.
+- Gladys Assistant 5.3 or later.
 
 ## Installation
 

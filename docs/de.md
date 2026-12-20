@@ -27,7 +27,7 @@ Integration ist nicht mit Verizon verbunden.
   Fios-Modelle mit derselben Weboberfläche wie eines davon können auch funktionieren.
 - Das **Admin-Passwort** der Weboberfläche (auf dem Etikett des Gateways, wenn du es nicht geändert
   hast).
-- Gladys Assistant **5.1.0** oder neuer.
+- Gladys Assistant **5.3.0** oder neuer.
 
 ## Konfiguration
 
